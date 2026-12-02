@@ -1,180 +1,198 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
+import { useState } from "react";
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+const categories = [
+  { name: "Plant-based", footprint: 0.7 },
+  { name: "Dairy", footprint: 1.5 },
+  { name: "Chicken", footprint: 3.5 },
+  { name: "Red meat", footprint: 6.5 },
+  { name: "Other", footprint: 2.5 },
+];
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+export default function AddMealScreen() {
+  const [meal, setMeal] = useState("");
+  const [category, setCategory] = useState(categories[0]);
+  const [servings, setServings] = useState("1");
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  const footprint = category.footprint * Math.max(1, Number(servings) || 1);
+
+  async function saveMeal() {
+    if (!meal.trim()) {
+      Alert.alert("Enter meal name", "Please enter what you ate.");
+      return;
+    }
+
+    const newMeal = {
+      id: Date.now().toString(),
+      meal: meal.trim(),
+      category: category.name,
+      servings: Number(servings) || 1,
+      footprint,
+      date: new Date().toISOString(),
+    };
+
+    try {
+      const saved = await AsyncStorage.getItem("foodprint_meals");
+      const meals = saved ? JSON.parse(saved) : [];
+
+      meals.unshift(newMeal);
+
+      await AsyncStorage.setItem("foodprint_meals", JSON.stringify(meals));
+
+      Alert.alert("Meal saved!", "Your meal was added.");
+
+      router.replace("/history");
+    } catch (error) {
+      Alert.alert("Error", "Could not save your meal.");
+    }
+  }
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <ScrollView style={styles.container}>
+      <Text style={styles.title}>Add a Meal 🍽️</Text>
+      <Text style={styles.subtitle}>Track the footprint of your food.</Text>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+      <Text style={styles.label}>Meal name</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="e.g. Vegetable pulao"
+        value={meal}
+        onChangeText={setMeal}
+      />
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <Text style={styles.label}>Food category</Text>
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
+      {categories.map((item) => (
+        <TouchableOpacity
+          key={item.name}
+          style={[
+            styles.category,
+            category.name === item.name && styles.selected,
+          ]}
+          onPress={() => setCategory(item)}
+        >
+          <Text style={styles.categoryText}>{item.name}</Text>
+          <Text style={styles.categoryText}>
+            {category.name === item.name ? "✓" : ""}
+          </Text>
+        </TouchableOpacity>
+      ))}
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <Text style={styles.label}>Number of servings</Text>
+      <TextInput
+        style={styles.input}
+        keyboardType="numeric"
+        value={servings}
+        onChangeText={setServings}
+      />
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <View style={styles.result}>
+        <Text style={styles.resultTitle}>Estimated Carbon Footprint</Text>
+        <Text style={styles.resultNumber}>{footprint.toFixed(1)} kg CO₂e</Text>
+      </View>
 
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
+      <TouchableOpacity style={styles.button} onPress={saveMeal}>
+        <Text style={styles.buttonText}>Save Meal</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Text style={styles.backText}>Go Back</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
   container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
+    flex: 1,
+    backgroundColor: "#F5F8F1",
+    padding: 22,
   },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+  title: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#286B45",
+    marginTop: 40,
   },
-  centerText: {
-    textAlign: 'center',
+  subtitle: {
+    color: "#718071",
+    marginBottom: 25,
   },
-  pressed: {
-    opacity: 0.7,
+  label: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginTop: 18,
+    marginBottom: 10,
+    color: "#263D2D",
   },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
+  input: {
+    backgroundColor: "white",
+    padding: 15,
+    borderRadius: 12,
+    fontSize: 16,
   },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
+  category: {
+    backgroundColor: "white",
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  collapsibleContent: {
-    alignItems: 'center',
+  selected: {
+    borderWidth: 2,
+    borderColor: "#286B45",
+    backgroundColor: "#E4EFDF",
   },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+  categoryText: {
+    fontSize: 16,
+    color: "#263D2D",
   },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  result: {
+    backgroundColor: "#286B45",
+    padding: 22,
+    borderRadius: 18,
+    marginTop: 25,
+  },
+  resultTitle: {
+    color: "white",
+    fontSize: 16,
+  },
+  resultNumber: {
+    color: "white",
+    fontSize: 28,
+    fontWeight: "bold",
+    marginTop: 10,
+  },
+  button: {
+    backgroundColor: "#286B45",
+    padding: 18,
+    borderRadius: 14,
+    alignItems: "center",
+    marginTop: 20,
+  },
+  buttonText: {
+    color: "white",
+    fontWeight: "bold",
+    fontSize: 17,
+  },
+  backButton: {
+    padding: 18,
+    alignItems: "center",
+    marginBottom: 30,
+  },
+  backText: {
+    color: "#286B45",
+    fontSize: 16,
   },
 });
